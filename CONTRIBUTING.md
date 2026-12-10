@@ -69,8 +69,8 @@ it. Regenerate the file instead of editing it:
 cargo run -- params > params/museum.json
 ```
 
-A test fails when the file and the defaults drift apart. Document the field in the README's
-table. If the default is not what the museum's screenshots show, say why in the README.
+A test fails when the file and the defaults drift apart. Document the field in its `src/params.rs`
+doc comment so it lands in `schemas/params.schema.json`.
 
 ## Schemas
 

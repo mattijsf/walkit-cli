@@ -8,7 +8,7 @@ archives.
 With no parameter file, classic skins render in the [Winamp Skin Museum](https://skins.webamp.org/)
 layout and state (275x348, main window, equalizer, and playlist stacked, transparent background).
 
-![Winamp's base skin and Winamp Modern rendered by walkit-cli](docs/preview.png)
+![Winamp's base skin and Winamp Modern rendered by walkit-cli](https://raw.githubusercontent.com/mattijsf/walkit-cli/main/docs/preview.png)
 
 ## Install
 

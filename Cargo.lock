@@ -1223,9 +1223,9 @@ checksum = "5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64"
 
 [[package]]
 name = "walkit"
-version = "0.10.4"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f5bafc8e30c40a12e18144a99dc2a16bbf63642ece7fa1ca32ea2f747c00816"
+checksum = "ad41a56d087446e109dc1a93a1e3bee8707872035a12b16c36c76a8765f73626"
 dependencies = [
  "skrifa",
 ]

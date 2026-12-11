@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/mattijsf/walkit-cli/compare/v0.1.5...v0.1.6) (2026-12-11)
+
+
+### Features
+
+* update walkit engine to 1.0.0 ([#18](https://github.com/mattijsf/walkit-cli/issues/18)) ([8f1471d](https://github.com/mattijsf/walkit-cli/commit/8f1471d6f3bd435ba12ccc2bcc493da69bdffdbe))
+
 ## [0.1.5](https://github.com/mattijsf/walkit-cli/compare/v0.1.4...v0.1.5) (2026-11-24)
 
 

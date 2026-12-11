@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/mattijsf/walkit-cli/compare/v0.1.6...v0.1.7) (2026-12-11)
+
+
+### Features
+
+* render [@2x](https://github.com/2x) bitmaps at scales above 1 ([#20](https://github.com/mattijsf/walkit-cli/issues/20)) ([2ae0c4e](https://github.com/mattijsf/walkit-cli/commit/2ae0c4ec340ee5151523745ffe9bf5a1fd47031b))
+
 ## [0.1.6](https://github.com/mattijsf/walkit-cli/compare/v0.1.5...v0.1.6) (2026-12-11)
 
 

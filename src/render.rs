@@ -235,22 +235,37 @@ fn draw_command(canvas: &mut Canvas, assets: &mut Assets, pen: &mut Pen, command
             dst,
             alpha,
             gamma,
-            ..
+            smooth,
         } => {
-            let Some(pic) = assets.picture(&bitmap.file) else {
-                return;
+            let pic_2x = if pen.scale > 1 {
+                bitmap.file_2x.as_deref().and_then(|f| assets.picture(f))
+            } else {
+                None
+            };
+            let (pic, mult) = match pic_2x {
+                Some(p) => (p, 2),
+                None => match assets.picture(&bitmap.file) {
+                    Some(p) => (p, 1),
+                    None => return,
+                },
             };
             // the part of the picture, or the rest of it from its corner
             let src = Rect::new(
-                bitmap.x,
-                bitmap.y,
-                bitmap.w.unwrap_or(pic.w - bitmap.x),
-                bitmap.h.unwrap_or(pic.h - bitmap.y),
+                bitmap.x * mult,
+                bitmap.y * mult,
+                bitmap.w.map_or(pic.w - bitmap.x * mult, |w| w * mult),
+                bitmap.h.map_or(pic.h - bitmap.y * mult, |h| h * mult),
             );
             let tint = gamma.filter(|g| !g.is_identity());
-            stretch(canvas, pen, *dst, src, *alpha, |x, y| {
-                pic.at(x, y).map(|p| tinted(p, tint))
-            });
+            if mult == 2 || *smooth {
+                stretch_smooth(canvas, pen, *dst, src, *alpha, |x, y| {
+                    pic.at(x, y).map(|p| tinted(p, tint))
+                });
+            } else {
+                stretch(canvas, pen, *dst, src, *alpha, |x, y| {
+                    pic.at(x, y).map(|p| tinted(p, tint))
+                });
+            }
         }
         DrawCmd::Fill { rect, color, alpha } => {
             let d = pen.device(*rect).cut_to(&pen.clip());
@@ -325,6 +340,60 @@ fn stretch(
     }
 }
 
+/// Bilinearly interpolates four ARGB pixels.
+fn bilerp_argb(p00: u32, p10: u32, p01: u32, p11: u32, wx: f32, wy: f32) -> u32 {
+    let w00 = (1.0 - wx) * (1.0 - wy);
+    let w10 = wx * (1.0 - wy);
+    let w01 = (1.0 - wx) * wy;
+    let w11 = wx * wy;
+    let ch = |shift: u32| -> u32 {
+        let v = ((p00 >> shift) & 0xff) as f32 * w00
+            + ((p10 >> shift) & 0xff) as f32 * w10
+            + ((p01 >> shift) & 0xff) as f32 * w01
+            + ((p11 >> shift) & 0xff) as f32 * w11;
+        (v.round().clamp(0.0, 255.0) as u32) << shift
+    };
+    ch(24) | ch(16) | ch(8) | ch(0)
+}
+
+/// Draws the `src` part of a picture over `dst` (layout pixels) with bilinear smoothing.
+fn stretch_smooth(
+    canvas: &mut Canvas,
+    pen: &Pen,
+    dst: Rect,
+    src: Rect,
+    alpha: i32,
+    sample: impl Fn(i32, i32) -> Option<u32>,
+) {
+    let d = pen.device(dst);
+    if d.width <= 0 || d.height <= 0 || src.width <= 0 || src.height <= 0 {
+        return;
+    }
+    if d.width == src.width && d.height == src.height {
+        return stretch(canvas, pen, dst, src, alpha, sample);
+    }
+    let visible = d.cut_to(&pen.clip());
+    let max_x = src.right() - 1;
+    let max_y = src.bottom() - 1;
+    for y in visible.top..visible.bottom() {
+        let fy = ((y - d.top) as f32 + 0.5) * src.height as f32 / d.height as f32 - 0.5;
+        let y0 = (fy.floor() as i32).clamp(src.top, max_y);
+        let y1 = (y0 + 1).min(max_y);
+        let wy = (fy - y0 as f32).clamp(0.0, 1.0);
+        for x in visible.left..visible.right() {
+            let fx = ((x - d.left) as f32 + 0.5) * src.width as f32 / d.width as f32 - 0.5;
+            let x0 = (fx.floor() as i32).clamp(src.left, max_x);
+            let x1 = (x0 + 1).min(max_x);
+            let wx = (fx - x0 as f32).clamp(0.0, 1.0);
+            let p00 = sample(x0, y0).unwrap_or(0);
+            let p10 = sample(x1, y0).unwrap_or(p00);
+            let p01 = sample(x0, y1).unwrap_or(p00);
+            let p11 = sample(x1, y1).unwrap_or(p00);
+            pen.blend(canvas, x, y, bilerp_argb(p00, p10, p01, p11, wx, wy), alpha);
+        }
+    }
+}
+
 /// Draws a run of text where the engine placed it: from `x` along the `baseline`, clipped to
 /// its box. The shadow goes first, under the letters.
 fn draw_text(canvas: &mut Canvas, assets: &mut Assets, pen: &mut Pen, text: &TextCmd) {
@@ -390,15 +459,24 @@ fn rasterize(region: &Region, area: Rect, assets: &mut Assets, pen: &Pen) -> Mas
             }
         }
         Region::Pic(img) => {
-            let Some(pic) = assets.picture(&img.bitmap.file) else {
-                return mask;
-            };
             let b = &img.bitmap;
+            let pic_2x = if pen.scale > 1 {
+                b.file_2x.as_deref().and_then(|f| assets.picture(f))
+            } else {
+                None
+            };
+            let (pic, mult) = match pic_2x {
+                Some(p) => (p, 2),
+                None => match assets.picture(&b.file) {
+                    Some(p) => (p, 1),
+                    None => return mask,
+                },
+            };
             let src = Rect::new(
-                b.x,
-                b.y,
-                b.w.unwrap_or(pic.w - b.x),
-                b.h.unwrap_or(pic.h - b.y),
+                b.x * mult,
+                b.y * mult,
+                b.w.map_or(pic.w - b.x * mult, |w| w * mult),
+                b.h.map_or(pic.h - b.y * mult, |h| h * mult),
             );
             let d = pen.device(img.dst);
             if d.width <= 0 || d.height <= 0 || src.width <= 0 || src.height <= 0 {
